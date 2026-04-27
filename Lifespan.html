@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人生月历</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        .calendar-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        
+        .header {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-box {
+            background: #f8f9fa;
+            padding: 12px 20px;
+            border-radius: 8px;
+            min-width: 180px;
+        }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 2px;
+            margin: 20px 0;
+        }
+        
+        .month-cell {
+            padding: 8px 4px;
+            text-align: center;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: help;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .month-cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+        }
+        
+        .month-cell.past {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .month-cell.current {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+        
+        .month-cell.future {
+            background: #f0f0f0;
+            color: #666;
+        }
+        
+        .year-label {
+            font-weight: bold;
+            margin: 10px 0 5px 0;
+            padding: 5px 10px;
+            background: #e8f4fd;
+            border-radius: 4px;
+        }
+        
+        .tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+        
+        .month-cell:hover .tooltip {
+            opacity: 1;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+            justify-content: center;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        
+        @media (max-width: 768px) {
+            .calendar-grid {
+                grid-template-columns: repeat(6, 1fr);
+            }
+            
+            .stats {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="calendar-container" id="calendarContainer">
+        <!-- 动态生成内容 -->
+    </div>
+
+    <script>
+        // 配置
+        const config = {
+            birthYear: 1998,
+            birthMonth: 9,  // 9月
+            birthDay: 20,
+            lifeExpectancy: 90,
+            months: [
+                '1月', '2月', '3月', '4月', '5月', '6月',
+                '7月', '8月', '9月', '10月', '11月', '12月'
+            ]
+        };
+
+        class LifeCalendar {
+            constructor(config) {
+                this.config = config;
+                this.currentDate = new Date();
+                this.currentYear = this.currentDate.getFullYear();
+                this.currentMonth = this.currentDate.getMonth() + 1;
+                this.init();
+            }
+
+            init() {
+                this.calculateStats();
+                this.render();
+                this.startAutoUpdate();
+            }
+
+            calculateStats() {
+                const birthDate = new Date(this.config.birthYear, this.config.birthMonth - 1, this.config.birthDay);
+                const today = new Date();
+                
+                // 计算已度过的月份
+                const monthsLived = (today.getFullYear() - birthDate.getFullYear()) * 12 
+                    + (today.getMonth() - birthDate.getMonth());
+                
+                // 计算剩余月份
+                const totalMonths = this.config.lifeExpectancy * 12;
+                const monthsLeft = totalMonths - monthsLived;
+                
+                // 计算百分比
+                const percentageLived = ((monthsLived / totalMonths) * 100).toFixed(2);
+                
+                this.stats = {
+                    monthsLived,
+                    monthsLeft,
+                    totalMonths,
+                    percentageLived,
+                    currentAge: Math.floor(monthsLived / 12)
+                };
+            }
+
+            isMonthPast(year, month) {
+                if (year < this.currentYear) return true;
+                if (year === this.currentYear && month <= this.currentMonth) return true;
+                return false;
+            }
+
+            isCurrentMonth(year, month) {
+                return year === this.currentYear && month === this.currentMonth;
+            }
+
+            render() {
+                const container = document.getElementById('calendarContainer');
+                const { birthYear, lifeExpectancy, months } = this.config;
+                const endYear = birthYear + lifeExpectancy;
+                
+                // 渲染头部和统计
+                let html = `
+                    <div class="header">
+                        <h1>${birthYear}年9月20日 - 人生月历</h1>
+                        <p>预期寿命: ${lifeExpectancy}岁 (${birthYear} - ${endYear})</p>
+                        
+                        <div class="stats">
+                            <div class="stat-box">
+                                <div style="font-size: 14px; color: #666;">当前年龄</div>
+                                <div style="font-size: 24px; font-weight: bold;">${this.stats.currentAge} 岁</div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div style="font-size: 14px; color: #666;">已度月份</div>
+                                <div style="font-size: 24px; font-weight: bold; color: #764ba2;">
+                                    ${this.stats.monthsLived.toLocaleString()} 个月
+                                </div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div style="font-size: 14px; color: #666;">剩余月份</div>
+                                <div style="font-size: 24px; font-weight: bold; color: #4CAF50;">
+                                    ${this.stats.monthsLeft.toLocaleString()} 个月
+                                </div>
+                            </div>
+                            
+                            <div class="stat-box">
+                                <div style="font-size: 14px; color: #666;">人生进度</div>
+                                <div style="font-size: 24px; font-weight: bold; color: #FF9800;">
+                                    ${this.stats.percentageLived}%
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                // 渲染月历网格
+                for (let year = birthYear; year <= endYear; year++) {
+                    const age = year - birthYear;
+                    if (age >= 0 && age <= lifeExpectancy) {
+                        html += `<div class="year-label">${year}年 (${age}岁)</div>`;
+                        html += '<div class="calendar-grid">';
+                        
+                        for (let month = 1; month <= 12; month++) {
+                            let className = 'month-cell';
+                            let tooltip = `${year}年${month}月 (${age}岁)`;
+                            
+                            if (this.isCurrentMonth(year, month)) {
+                                className += ' current';
+                                tooltip += ' - 本月';
+                            } else if (this.isMonthPast(year, month)) {
+                                className += ' past';
+                                tooltip += ' - 已度过';
+                            } else {
+                                className += ' future';
+                                tooltip += ' - 未来';
+                            }
+                            
+                            // 出生月份特殊标记
+                            if (year === birthYear && month === 9) {
+                                tooltip += ' - 出生月份';
+                                className += ' birth-month';
+                            }
+                            
+                            html += `
+                                <div class="${className}" title="${tooltip}">
+                                    ${months[month - 1]}
+                                    <div class="tooltip">${tooltip}</div>
+                                </div>
+                            `;
+                        }
+                        
+                        html += '</div>';
+                    }
+                }
+
+                // 添加图例
+                html += `
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: linear-gradient(135deg, #667eea, #764ba2);"></div>
+                            <span>已度过</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: linear-gradient(135deg, #f093fb, #f5576c);"></div>
+                            <span>当前月份</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #f0f0f0;"></div>
+                            <span>未来</span>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 20px; font-size: 12px; color: #999; text-align: center;">
+                        最后更新: ${this.currentDate.toLocaleString('zh-CN')} | 数据实时更新
+                    </div>
+                `;
+
+                container.innerHTML = html;
+            }
+
+            startAutoUpdate() {
+                // 每5分钟更新一次
+                setInterval(() => {
+                    this.currentDate = new Date();
+                    this.currentYear = this.currentDate.getFullYear();
+                    this.currentMonth = this.currentDate.getMonth() + 1;
+                    this.calculateStats();
+                    this.render();
+                }, 5 * 60 * 1000);
+                
+                // 每天0点强制更新
+                const now = new Date();
+                const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+                const timeUntilMidnight = tomorrow.getTime() - now.getTime();
+                
+                setTimeout(() => {
+                    this.currentDate = new Date();
+                    this.currentYear = this.currentDate.getFullYear();
+                    this.currentMonth = this.currentDate.getMonth() + 1;
+                    this.calculateStats();
+                    this.render();
+                    this.startAutoUpdate(); // 重新设置定时器
+                }, timeUntilMidnight);
+            }
+        }
+
+        // 初始化
+        const calendar = new LifeCalendar(config);
+    </script>
+</body>
+</html>
